@@ -88,6 +88,7 @@ class ServerCallbacks : public BLEServerCallbacks {
 
         // ===== NEW SECTION (sound board) START =====
         // The phone is gone: stop the mix, so the ball does not keep playing it forever.
+        // (An app track keeps playing, like the old songs do.)
         soundBoardStop();
         // ===== NEW SECTION (sound board) END =====
 
@@ -108,7 +109,7 @@ class CharCallbacks : public BLECharacteristicCallbacks {
 
         // ===== NEW SECTION (sound board) START =====
         // The sound board looks at every command first.
-        // true  = it was MIX:... or MIXSTOP and it is already handled -> skip the old command list.
+        // true  = it was MIX:..., SEQ:... or MIXSTOP and it is already handled -> skip the old command list.
         // false = not a sound board command -> the old code below runs like before.
         if (soundBoardHandleCommand(val.c_str(), isSleepingBLE)) {
             return;
@@ -202,6 +203,11 @@ void bleManagerInit(const char* name)
 
     // ── BLE INIT ─────────────────────────────
     BLEDevice::init(deviceName);
+
+    // ===== NEW SECTION (sound board) START =====
+    // Let a long command (a SEQ track is often 100+ characters) arrive in one write. The app asks for 512.
+    BLEDevice::setMTU(517);
+    // ===== NEW SECTION (sound board) END =====
 
     BLEDevice::setPower(ESP_PWR_LVL_P9);
 

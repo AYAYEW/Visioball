@@ -98,3 +98,69 @@ export function buildMixCommand(selectedToneIds: readonly string[]): string | nu
 
   return `MIX:${frequencies.join(',')}`;
 }
+
+// =============================================================================
+//  Tracks made in the app (see the firmware: SoundBoard.h)
+//
+//      SEQ:262/400,0/200,392/400  -> the ball plays these tones one after the
+//                                    other (<hz>/<ms>, hz 0 = a rest) and repeats them
+//
+//  A track is written as notes, e.g. [['C4', 400], ['-', 200], ['G4', 400]].
+// =============================================================================
+
+/** One step of a track: a note ('C4', 'F#4', 'Bb3') or '-' for a rest, and how long it lasts in ms. */
+export type TrackStep = readonly [note: string, ms: number];
+
+/** The notes on the track maker (Board tab): two octaves, C4 (middle C) up to C6. */
+export const TRACK_NOTES = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'] as const;
+
+/** A rest (silence) in a track. */
+export const REST = '-';
+
+// Keep these the same as the firmware (SoundBoard.h). The ball refuses a track outside them.
+export const MAX_TRACK_STEPS = 48;
+const MIN_STEP_MS = 20;
+const MAX_STEP_MS = 10000;
+const MIN_HZ = 100;
+const MAX_HZ = 2000;
+
+// Semitones from A in the same octave.
+const NOTE_OFFSETS: Record<string, number> = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 };
+
+/** Pitch of a note in Hz, e.g. 'A4' -> 440, 'C4' -> 262, 'F#4' -> 370. Throws on a note it can not read. */
+export function noteToHz(note: string): number {
+  const match = /^([A-G])([#b]?)([0-8])$/.exec(note);
+  if (!match) {
+    throw new Error(`Unknown note "${note}". Use a letter, an optional # or b, and an octave, e.g. C4, F#4, Bb3.`);
+  }
+  const [, letter, sign, octave] = match;
+  const semitones = NOTE_OFFSETS[letter] + (sign === '#' ? 1 : sign === 'b' ? -1 : 0) + (Number(octave) - 4) * 12;
+  return Math.round(440 * 2 ** (semitones / 12));
+}
+
+/**
+ * Builds the text command for a track, e.g. [['C4', 400], ['-', 200]] -> "SEQ:262/400,0/200".
+ * Throws when the ball would refuse the track, so a mistake in a track shows up as soon as the app starts.
+ */
+export function buildTrackCommand(steps: readonly TrackStep[]): string {
+  if (steps.length < 1 || steps.length > MAX_TRACK_STEPS) {
+    throw new Error(`A track needs 1 to ${MAX_TRACK_STEPS} steps, this one has ${steps.length}.`);
+  }
+  const parts = steps.map(([note, ms]) => {
+    const hz = note === REST ? 0 : noteToHz(note);
+    if (hz !== 0 && (hz < MIN_HZ || hz > MAX_HZ)) {
+      throw new Error(`Note ${note} (${hz} Hz) is too low or too high for the ball (${MIN_HZ}-${MAX_HZ} Hz).`);
+    }
+    if (!Number.isInteger(ms) || ms < MIN_STEP_MS || ms > MAX_STEP_MS) {
+      throw new Error(`A step must last ${MIN_STEP_MS}-${MAX_STEP_MS} ms (a whole number), not ${ms}.`);
+    }
+    return `${hz}/${ms}`;
+  });
+  return `SEQ:${parts.join(',')}`;
+}
+
+/** Length of one round of a track as shown in the app, e.g. "0:07". */
+export function trackDuration(steps: readonly TrackStep[]): string {
+  const seconds = Math.round(steps.reduce((total, [, ms]) => total + ms, 0) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}

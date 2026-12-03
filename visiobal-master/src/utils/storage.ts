@@ -5,4 +5,5 @@ export const STORAGE_KEYS = {
   PUSH_NOTIFICATIONS: '@visioball/pushNotifications',
   CONNECTION_ALERTS:  '@visioball/connectionAlerts',
   BATTERY_WARNINGS:   '@visioball/batteryWarnings',
+  MY_TRACKS:          '@visioball/myTracks',
 } as const;

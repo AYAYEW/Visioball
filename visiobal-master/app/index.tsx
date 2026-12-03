@@ -15,38 +15,28 @@ import { useI18n } from '@/src/context/I18nContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
 import { tryAutoReconnect } from '@/src/services/bluetoothService';
 import { STORAGE_KEYS } from '@/src/utils/storage';
+import { Ball, C, font, hardShadow, OUTLINE } from '@/src/ui/kit';
 
-const LOADER_WIDTH = 132;
-const LOADER_DOT_SIZE = 12;
+const LOADER_WIDTH = 180;
 
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: theme.bgDeep },
-    container: {
-      flex: 1,
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.bgDeep,
-      paddingTop: 28,
-      paddingBottom: 86,
-    },
-    title: { color: theme.text, fontSize: 28, fontWeight: '900', letterSpacing: -0.4 },
+    safeArea: { flex: 1, backgroundColor: theme.bg },
+    container: { alignItems: 'center', flex: 1, gap: 36, justifyContent: 'center', paddingBottom: 40 },
+    title: { ...font.bold, color: theme.text, fontSize: 40 },
     loaderSection: { alignItems: 'center', gap: 12 },
     loaderTrack: {
-      width: LOADER_WIDTH,
-      height: 4,
-      borderRadius: 999,
-      backgroundColor: theme.tickInactive,
-      overflow: 'hidden',
-      justifyContent: 'center',
+      backgroundColor: theme.card, borderColor: theme.ink, borderRadius: 999, borderWidth: OUTLINE,
+      height: 22, overflow: 'hidden', width: LOADER_WIDTH,
     },
-    loaderLabel: { color: theme.textMuted, fontSize: 14, fontWeight: '500' },
+    loaderFill: { backgroundColor: C.yellow, bottom: 0, left: 0, position: 'absolute', top: 0 },
+    loaderLabel: { ...font.semi, color: theme.textMuted, fontSize: 16 },
   });
 }
 
 export default function IndexScreen() {
   const router = useRouter();
-  const { isDark, theme } = useTheme();
+  const { theme } = useTheme();
   const { t } = useI18n();
   const styles = useMemo(() => makeStyles(theme), [theme]);
 
@@ -55,7 +45,6 @@ export default function IndexScreen() {
   const reconnectedRef = useRef(false);
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
 
-  const loaderColor = isDark ? '#22D16F' : '#A855F7';
 
   useEffect(() => {
     // Check for a saved device and attempt reconnect in parallel with animation.
@@ -93,34 +82,19 @@ export default function IndexScreen() {
   }, [progress, router, t]);
 
   const fillWidth = progress.interpolate({ inputRange: [0, 1], outputRange: [0, LOADER_WIDTH] });
-  const dotTranslateX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, LOADER_WIDTH - LOADER_DOT_SIZE] });
 
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.bgDeep} />
+      <StatusBar barStyle={theme.statusBarStyle} backgroundColor={theme.bg} />
       <View style={styles.container}>
-
-        <Text style={styles.title}>VisioBall</Text>
-
+        <Ball playing size={140} />
+        <Text accessibilityRole="header" style={styles.title}>VisioBall</Text>
         <View style={styles.loaderSection}>
-          <View style={styles.loaderTrack}>
-            <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 999, backgroundColor: loaderColor, width: fillWidth }} />
-            <Animated.View style={{
-              position: 'absolute',
-              width: LOADER_DOT_SIZE,
-              height: LOADER_DOT_SIZE,
-              borderRadius: LOADER_DOT_SIZE / 2,
-              backgroundColor: loaderColor,
-              shadowColor: loaderColor,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.7,
-              shadowRadius: 6,
-              elevation: 5,
-              transform: [{ translateX: dotTranslateX }],
-            }} />
+          <View style={[styles.loaderTrack, hardShadow(theme.ink, 4)]}>
+            <Animated.View style={[styles.loaderFill, { width: fillWidth }]} />
           </View>
-          <Text style={styles.loaderLabel}>{statusLabel ?? t('loading')}</Text>
+          <Text accessibilityLiveRegion="polite" style={styles.loaderLabel}>{statusLabel ?? t('loading')}</Text>
         </View>
       </View>
     </SafeAreaView>

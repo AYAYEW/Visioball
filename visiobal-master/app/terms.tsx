@@ -1,8 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import {
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,22 +11,19 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/src/context/I18nContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
+import { font, hardShadow, OUTLINE, ScreenTitle } from '@/src/ui/kit';
 
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: theme.bg },
-    header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 14, paddingHorizontal: 8, paddingTop: 8 },
-    backButton: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-    headerTitle: { color: theme.text, flex: 1, fontSize: 18, fontWeight: '800', textAlign: 'center' },
-    headerSpacer: { width: 44 },
-    content: { paddingBottom: 28, paddingHorizontal: 16 },
-    card: { backgroundColor: theme.card, borderColor: theme.borderAccent, borderRadius: 18, borderWidth: 1, padding: 16 },
-    updated: { color: '#F472B6', fontSize: 12, fontWeight: '700', marginBottom: 12 },
-    intro: { color: theme.text, fontSize: 14, fontWeight: '500', lineHeight: 21, marginBottom: 18 },
+    titlePad: { paddingHorizontal: 20 },
+    content: { paddingBottom: 28, paddingHorizontal: 20 },
+    card: { ...hardShadow(theme.ink), backgroundColor: theme.card, borderColor: theme.ink, borderRadius: 24, borderWidth: OUTLINE, padding: 16 },
+    updated: { color: theme.text, fontSize: 14, ...font.semi, marginBottom: 12 },
+    intro: { color: theme.text, fontSize: 17, ...font.medium, lineHeight: 24, marginBottom: 18 },
     section: { borderTopColor: theme.separator, borderTopWidth: 1, paddingTop: 16, marginTop: 16 },
-    sectionTitle: { color: theme.text, fontSize: 15, fontWeight: '800', marginBottom: 8 },
-    body: { color: theme.textMuted, fontSize: 13, fontWeight: '500', lineHeight: 20 },
-    pressed: { opacity: 0.72 },
+    sectionTitle: { color: theme.text, fontSize: 18, ...font.bold, marginBottom: 8 },
+    body: { color: theme.textMuted, fontSize: 16, ...font.medium, lineHeight: 23 },
   });
 }
 
@@ -50,16 +45,8 @@ export default function TermsScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle={theme.statusBarStyle} />
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Ionicons color="#F472B6" name="arrow-back" size={22} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('termsOfService')}</Text>
-        <View style={styles.headerSpacer} />
+      <View style={styles.titlePad}>
+        <ScreenTitle onBack={() => router.back()} title={t('termsOfService')} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>

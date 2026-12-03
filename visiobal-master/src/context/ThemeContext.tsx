@@ -22,48 +22,53 @@ export type ThemeColors = {
   tickInactive: string;
   tickLabel: string;
   statusBarStyle: 'light-content' | 'dark-content';
+  /** Outline and hard-shadow colour of the cartoon style. */
+  ink: string;
+};
+
+// Cream background, black outlines, bright tiles (see src/ui/kit.tsx).
+const light: ThemeColors = {
+  bg: '#FFF4D6',
+  bgDeep: '#FFF4D6',
+  card: '#FFFFFF',
+  cardAlt: '#FFFBEF',
+  text: '#111111',
+  textMuted: '#4A4335',
+  textSubtle: '#6E6553',
+  border: 'rgba(17,17,17,0.14)',
+  borderStrong: '#111111',
+  borderAccent: '#111111',
+  separator: 'rgba(17,17,17,0.12)',
+  gradStart: '#FFF4D6',
+  gradMid: '#FFF4D6',
+  gradEnd: '#FFF4D6',
+  handleBar: 'rgba(17,17,17,0.25)',
+  tickInactive: '#E9DDBA',
+  tickLabel: '#6E6553',
+  statusBarStyle: 'dark-content',
+  ink: '#111111',
 };
 
 const dark: ThemeColors = {
-  bg: '#080F1E',
-  bgDeep: '#091121',
-  card: '#0F1220',
-  cardAlt: '#0D1628',
-  text: '#F4F7FF',
-  textMuted: '#7A8CAE',
-  textSubtle: '#4A5268',
-  border: 'rgba(255,255,255,0.07)',
-  borderStrong: 'rgba(255,255,255,0.11)',
-  borderAccent: 'rgba(244,114,182,0.22)',
-  separator: 'rgba(255,255,255,0.06)',
-  gradStart: '#142240',
-  gradMid: '#0F1A30',
-  gradEnd: '#091121',
-  handleBar: 'rgba(255,255,255,0.18)',
-  tickInactive: '#1E2740',
-  tickLabel: '#2A3050',
+  bg: '#2A2620',
+  bgDeep: '#2A2620',
+  card: '#3B362D',
+  cardAlt: '#332F27',
+  text: '#FFF4D6',
+  textMuted: '#DDD3BA',
+  textSubtle: '#B3A98F',
+  border: 'rgba(255,244,214,0.16)',
+  borderStrong: '#000000',
+  borderAccent: '#000000',
+  separator: 'rgba(255,244,214,0.14)',
+  gradStart: '#2A2620',
+  gradMid: '#2A2620',
+  gradEnd: '#2A2620',
+  handleBar: 'rgba(255,244,214,0.25)',
+  tickInactive: '#4A4439',
+  tickLabel: '#B3A98F',
   statusBarStyle: 'light-content',
-};
-
-const light: ThemeColors = {
-  bg: '#EEF1FD',
-  bgDeep: '#E2E8FA',
-  card: '#FFFFFF',
-  cardAlt: '#F5F8FE',
-  text: '#16213E',
-  textMuted: '#4A567A',
-  textSubtle: '#8A96B5',
-  border: 'rgba(80,100,200,0.10)',
-  borderStrong: 'rgba(80,100,200,0.18)',
-  borderAccent: 'rgba(168,85,247,0.28)',
-  separator: 'rgba(80,100,200,0.08)',
-  gradStart: '#AABFFF',
-  gradMid: '#C2D4FF',
-  gradEnd: '#E0E8FF',
-  handleBar: 'rgba(80,100,200,0.20)',
-  tickInactive: '#BFC9E8',
-  tickLabel: '#8A96B5',
-  statusBarStyle: 'dark-content',
+  ink: '#000000',
 };
 
 type ThemeContextType = {
@@ -74,14 +79,14 @@ type ThemeContextType = {
 };
 
 const ThemeContext = createContext<ThemeContextType>({
-  isDark: true,
+  isDark: false,
   resetTheme: () => {},
-  theme: dark,
+  theme: light,
   toggleTheme: () => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [isDark, setIsDark] = useState(true);
+  const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEYS.THEME).then(saved => {
@@ -98,7 +103,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     });
 
   const resetTheme = () => {
-    setIsDark(true);
+    setIsDark(false);
     void AsyncStorage.removeItem(STORAGE_KEYS.THEME);
   };
 

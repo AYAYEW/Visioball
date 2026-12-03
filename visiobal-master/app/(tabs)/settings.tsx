@@ -1,18 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { Href } from 'expo-router';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import type { ReactNode } from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
-  BackHandler,
   Platform,
   Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -20,104 +19,56 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAppSettings } from '@/src/context/AppSettingsContext';
 import { useI18n } from '@/src/context/I18nContext';
+import { usePlayerState } from '@/src/context/PlayerContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
 import { useBluetoothSession } from '@/src/hooks/useBluetoothSession';
 import { LOCALES, Locale } from '@/src/i18n/translations';
 import { clearRememberedBallDevice } from '@/src/services/bluetoothService';
+import { Box, C, font, Press, ScreenTitle, Toggle } from '@/src/ui/kit';
 
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    safeArea: {
-      flex: 1,
-      backgroundColor: theme.bg,
-      paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight ?? 0 : 0,
-    },
-    header: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      paddingBottom: 14,
-      paddingHorizontal: 8,
-      paddingTop: 8,
-    },
-    backButton: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-    headerTitle: { color: theme.text, flex: 1, fontSize: 18, fontWeight: '800', textAlign: 'center' },
-    headerSpacer: { width: 44 },
-    content: { paddingBottom: 32, paddingHorizontal: 16 },
-    section: { marginBottom: 22 },
-    sectionTitle: {
-      color: theme.textSubtle,
-      fontSize: 11,
-      fontWeight: '800',
-      letterSpacing: 1,
-      marginBottom: 8,
-      marginHorizontal: 4,
-    },
-    card: {
-      backgroundColor: theme.card,
-      borderColor: theme.borderAccent,
-      borderRadius: 18,
-      borderWidth: 1,
-      overflow: 'hidden',
-    },
-    row: {
-      alignItems: 'center',
-      flexDirection: 'row',
-      minHeight: 56,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-    },
-    dangerRow: { backgroundColor: 'rgba(244,114,182,0.08)' },
-    rowText: { flex: 1, paddingRight: 12 },
-    rowLabel: { color: theme.text, fontSize: 15, fontWeight: '600' },
-    rowSubtitle: { color: theme.textMuted, fontSize: 12, fontWeight: '500', marginTop: 3 },
-    separator: { backgroundColor: theme.separator, height: 1, marginLeft: 16 },
-    dangerText: { color: '#F472B6' },
-    langRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-    },
-    langPill: {
-      borderRadius: 22,
-      borderWidth: 1,
-      borderColor: theme.border,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: theme.bgDeep,
-    },
-    langPillActive: {
-      borderColor: '#A855F7',
-      backgroundColor: 'rgba(168,85,247,0.14)',
-    },
-    langPillText: { color: theme.textMuted, fontSize: 13, fontWeight: '700' },
-    langPillTextActive: { color: '#A855F7' },
-    pressed: { opacity: 0.72 },
+    safeArea: { flex: 1, backgroundColor: theme.bg },
+    content: { paddingBottom: 24, paddingHorizontal: 20 },
+    section: { marginBottom: 24 },
+    sectionTitle: { ...font.bold, color: theme.textMuted, fontSize: 15, letterSpacing: 1, marginBottom: 10, textTransform: 'uppercase' },
+    row: { alignItems: 'center', flexDirection: 'row', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
+    rowText: { flex: 1 },
+    rowLabel: { ...font.semi, color: theme.text, fontSize: 17 },
+    rowSubtitle: { ...font.medium, color: theme.textMuted, fontSize: 14, marginTop: 2 },
+    separator: { backgroundColor: theme.separator, height: 2, marginHorizontal: 16 },
+    dangerText: { color: '#C81E1E' },
+    pressed: { opacity: 0.6 },
+    ballRow: { alignItems: 'center', flexDirection: 'row', gap: 12, padding: 16 },
+    ballDot: { borderColor: C.ink, borderRadius: 10, borderWidth: 3, height: 20, width: 20 },
+    smallBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 110, paddingHorizontal: 14 },
+    smallBtnText: { ...font.semi, color: C.ink, fontSize: 15 },
+    langRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: 16 },
+    langPill: { alignItems: 'center', flexDirection: 'row', gap: 6, minHeight: 44, paddingHorizontal: 14 },
+    langPillText: { ...font.semi, color: theme.text, fontSize: 15 },
+    langPillTextActive: { color: C.ink },
   });
 }
 
-type SectionProps = { children: ReactNode; title: string; styles: ReturnType<typeof makeStyles> };
-function Section({ children, styles, title }: SectionProps) {
+type Styles = ReturnType<typeof makeStyles>;
+
+function Section({ children, styles, title }: { children: ReactNode; styles: Styles; title: string }) {
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.card}>{children}</View>
+      <Text accessibilityRole="header" style={styles.sectionTitle}>{title}</Text>
+      <Box>{children}</Box>
     </View>
   );
 }
 
-function Separator({ styles }: { styles: ReturnType<typeof makeStyles> }) {
+function Separator({ styles }: { styles: Styles }) {
   return <View style={styles.separator} />;
 }
 
 type ToggleRowProps = {
   label: string;
   onValueChange: (value: boolean) => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: Styles;
   subtitle: string;
   value: boolean;
 };
@@ -128,13 +79,7 @@ function ToggleRow({ label, onValueChange, styles, subtitle, value }: ToggleRowP
         <Text style={styles.rowLabel}>{label}</Text>
         <Text style={styles.rowSubtitle}>{subtitle}</Text>
       </View>
-      <Switch
-        ios_backgroundColor="rgba(128,128,128,0.2)"
-        onValueChange={onValueChange}
-        thumbColor="#FFFFFF"
-        trackColor={{ false: 'rgba(128,128,128,0.2)', true: '#A855F7' }}
-        value={value}
-      />
+      <Toggle accessibilityLabel={label} onValueChange={onValueChange} value={value} />
     </View>
   );
 }
@@ -144,43 +89,35 @@ type MenuRowProps = {
   hideChevron?: boolean;
   label: string;
   onPress?: () => void;
-  styles: ReturnType<typeof makeStyles>;
+  styles: Styles;
   subtitle?: string;
 };
 function MenuRow({ danger = false, hideChevron = false, label, onPress, styles, subtitle }: MenuRowProps) {
+  const { theme } = useTheme();
   return (
     <Pressable
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, danger && styles.dangerRow, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, danger && styles.dangerText]}>{label}</Text>
         {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
       </View>
-      {!hideChevron && <Ionicons color="#7A8CAE" name="chevron-forward" size={18} />}
+      {!hideChevron && <Ionicons color={theme.text} name="chevron-forward" size={22} />}
     </Pressable>
-  );
-}
-
-type StaticRowProps = { label: string; styles: ReturnType<typeof makeStyles>; subtitle?: string };
-function StaticRow({ label, styles, subtitle }: StaticRowProps) {
-  return (
-    <View style={styles.row}>
-      <View style={styles.rowText}>
-        <Text style={styles.rowLabel}>{label}</Text>
-        {subtitle ? <Text style={styles.rowSubtitle}>{subtitle}</Text> : null}
-      </View>
-    </View>
   );
 }
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { from } = useLocalSearchParams<{ from?: string }>();
   const { isDark, resetTheme, theme, toggleTheme } = useTheme();
   const { locale, resetLocale, setLocale, t } = useI18n();
-  const { disconnectFromBall, isConnected } = useBluetoothSession();
+  const { connectedDevice, disconnectFromBall, isConnected } = useBluetoothSession();
+  const { setIsPlaying } = usePlayerState();
   const styles = useMemo(() => makeStyles(theme), [theme]);
+  const [disconnecting, setDisconnecting] = useState(false);
   const appVersion = '1.4.0';
   const {
     batteryWarnings,
@@ -191,6 +128,22 @@ export default function SettingsScreen() {
     setConnectionAlerts,
     setPushNotifications,
   } = useAppSettings();
+
+  const deviceReady = isConnected && Boolean(connectedDevice);
+  const suffix = connectedDevice?.id ? connectedDevice.id.slice(-2).toUpperCase() : '';
+
+  const handleDisconnect = async () => {
+    try {
+      setDisconnecting(true);
+      await disconnectFromBall();
+      setIsPlaying(false);
+      router.replace('/scan' as Href);
+    } catch (e) {
+      Alert.alert(t('disconnectFailed'), e instanceof Error ? e.message : 'Could not disconnect from the device.');
+    } finally {
+      setDisconnecting(false);
+    }
+  };
 
   const resetToDefaults = async () => {
     try {
@@ -229,48 +182,46 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleBack = useCallback(() => {
-    if (from === 'landing') {
-      router.replace({
-        pathname: '/landing',
-        params: { refresh: Date.now().toString() },
-      });
-      return;
-    }
-
-    router.back();
-  }, [from, router]);
-
-  useEffect(() => {
-    if (from !== 'landing') {
-      return;
-    }
-
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      handleBack();
-      return true;
-    });
-
-    return () => subscription.remove();
-  }, [from, handleBack]);
-
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={theme.statusBarStyle} />
-
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Go back"
-          onPress={handleBack}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Ionicons color="#A855F7" name="chevron-back" size={26} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('appSettings')}</Text>
-        <View style={styles.headerSpacer} />
-      </View>
-
+    <SafeAreaView edges={['top']} style={styles.safeArea}>
+      <StatusBar backgroundColor={theme.bg} barStyle={theme.statusBarStyle} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScreenTitle title={t('tabSettings')} />
+
+        <Section styles={styles} title={t('ballSection')}>
+          <View style={styles.ballRow}>
+            <View style={[styles.ballDot, { backgroundColor: deviceReady ? C.green : theme.tickInactive }]} />
+            <View style={styles.rowText}>
+              <Text style={styles.rowLabel}>{deviceReady ? `VisioBall-${suffix}` : t('noBallTitle')}</Text>
+              <Text style={styles.rowSubtitle}>{deviceReady ? t('connected') : t('notConnected')}</Text>
+            </View>
+            {deviceReady ? (
+              <Press
+                accessibilityLabel={t('disconnect')}
+                color={C.white}
+                disabled={disconnecting}
+                onPress={() => void handleDisconnect()}
+                radius={16}
+                shadow={4}
+                style={styles.smallBtn}
+              >
+                {disconnecting
+                  ? <ActivityIndicator color={C.ink} />
+                  : <Text style={styles.smallBtnText}>{t('disconnect')}</Text>}
+              </Press>
+            ) : (
+              <Press
+                color={C.yellow}
+                onPress={() => router.replace('/scan' as Href)}
+                radius={16}
+                shadow={4}
+                style={styles.smallBtn}
+              >
+                <Text style={styles.smallBtnText}>{t('connect')}</Text>
+              </Press>
+            )}
+          </View>
+        </Section>
 
         <Section styles={styles} title={t('appearance')}>
           <ToggleRow
@@ -284,22 +235,24 @@ export default function SettingsScreen() {
 
         <Section styles={styles} title={t('language')}>
           <View style={styles.langRow}>
-            {LOCALES.map((loc) => (
-              <Pressable
-                key={loc.code}
-                onPress={() => setLocale(loc.code as Locale)}
-                style={({ pressed }) => [
-                  styles.langPill,
-                  locale === loc.code && styles.langPillActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={{ fontSize: 16 }}>{loc.flag}</Text>
-                <Text style={[styles.langPillText, locale === loc.code && styles.langPillTextActive]}>
-                  {loc.label}
-                </Text>
-              </Pressable>
-            ))}
+            {LOCALES.map((loc) => {
+              const active = locale === loc.code;
+              return (
+                <Press
+                  key={loc.code}
+                  accessibilityLabel={loc.label}
+                  accessibilityState={{ selected: active }}
+                  color={active ? C.yellow : theme.card}
+                  onPress={() => setLocale(loc.code as Locale)}
+                  radius={22}
+                  shadow={active ? 3 : 0}
+                  style={styles.langPill}
+                >
+                  <Text style={{ fontSize: 16 }}>{loc.flag}</Text>
+                  <Text style={[styles.langPillText, active && styles.langPillTextActive]}>{loc.label}</Text>
+                </Press>
+              );
+            })}
           </View>
         </Section>
 
@@ -330,8 +283,6 @@ export default function SettingsScreen() {
         </Section>
 
         <Section styles={styles} title={t('device')}>
-          <StaticRow label={t('deviceName')} styles={styles} subtitle="VisioBall · Device A4" />
-          <Separator styles={styles} />
           <MenuRow
             label={t('firmware')}
             onPress={() => router.push('/firmware-history' as Href)}
@@ -355,7 +306,6 @@ export default function SettingsScreen() {
           <Separator styles={styles} />
           <MenuRow hideChevron label={t('appVersion')} styles={styles} subtitle={appVersion} />
         </Section>
-
       </ScrollView>
     </SafeAreaView>
   );

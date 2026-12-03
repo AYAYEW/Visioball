@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -19,114 +18,35 @@ import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
 import { useBluetoothSession } from '@/src/hooks/useBluetoothSession';
 import { scanForVisioballs, stopScanning } from '@/src/services/bluetoothService';
 import { BallDevice } from '@/src/types/bluetooth';
+import { Ball, Box, C, font, Press } from '@/src/ui/kit';
 
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    root: { flex: 1, backgroundColor: theme.bgDeep },
-    safeArea: { flex: 1 },
-    header: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingHorizontal: 12,
-      paddingTop: 4,
-      paddingBottom: 0,
-    },
-    headerSpacer: { width: 40, height: 40 },
-    titleBlock: { alignItems: 'center', paddingTop: 8, paddingBottom: 20 },
-    title: { color: theme.text, fontSize: 28, fontWeight: '900', textAlign: 'center', lineHeight: 36, letterSpacing: -0.4 },
-    beaconRow: { marginTop: 18, alignItems: 'center', justifyContent: 'center' },
-    beaconPulse: { position: 'absolute', width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(168,85,247,0.15)' },
-    beaconCore: {
-      width: 42, height: 42, borderRadius: 21,
-      backgroundColor: 'rgba(168,85,247,0.2)',
-      borderWidth: 1, borderColor: 'rgba(168,85,247,0.4)',
-      alignItems: 'center', justifyContent: 'center',
-    },
-    panel: {
-      flex: 1,
-      marginHorizontal: 18,
-      marginBottom: 16,
-      backgroundColor: theme.cardAlt,
-      borderRadius: 26,
-      borderWidth: 1,
-      borderColor: theme.borderAccent,
-      borderTopWidth: 2,
-      borderTopColor: 'rgba(168,85,247,0.6)',
-      paddingHorizontal: 18,
-      paddingTop: 18,
-      paddingBottom: 20,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: -4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 16,
-      elevation: 12,
-    },
-    panelHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
-    scanningDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#A855F7' },
-    scanningLabel: { color: theme.textMuted, fontSize: 13, fontWeight: '600' },
-    divider: { height: 1, backgroundColor: theme.separator, marginBottom: 14 },
-    devicesArea: { flex: 1, minHeight: 160 },
-    deviceRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: theme.card,
-      borderRadius: 14,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      borderWidth: 1,
-      borderColor: theme.border,
-      gap: 10,
-    },
-    deviceRowConnected: {
-      borderColor: 'rgba(168,85,247,0.4)',
-      backgroundColor: 'rgba(168,85,247,0.08)',
-    },
-    deviceIcon: { width: 24, alignItems: 'center' },
+    safeArea: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: 20 },
+    titleBlock: { alignItems: 'center', gap: 22, paddingBottom: 26, paddingTop: 20 },
+    title: { ...font.bold, color: theme.text, fontSize: 30, lineHeight: 36, textAlign: 'center' },
+    panel: { flex: 1, marginBottom: 16, padding: 16 },
+    panelHeader: { alignItems: 'center', flexDirection: 'row', gap: 10, marginBottom: 14 },
+    panelLabel: { ...font.semi, color: theme.text, fontSize: 17 },
+    devicesArea: { flex: 1, minHeight: 150 },
+    deviceRow: { alignItems: 'center', flexDirection: 'row', gap: 12, padding: 12 },
     deviceTextBlock: { flex: 1 },
-    deviceName: { color: theme.textMuted, fontSize: 14, fontWeight: '700' },
-    deviceNameConnected: { color: theme.text },
-    deviceId: { color: theme.textSubtle, fontSize: 11, fontWeight: '500', marginTop: 2 },
-    deviceRssi: { color: theme.textSubtle, fontSize: 10, fontWeight: '500', marginTop: 1 },
-    listSeparator: { height: 8 },
-    connectBtn: {
-      minWidth: 90, height: 36, borderRadius: 10, backgroundColor: '#A855F7',
-      alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12,
-      shadowColor: '#A855F7', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.4, shadowRadius: 8, elevation: 5,
-    },
-    connectBtnConnected: {
-      backgroundColor: 'rgba(168,85,247,0.15)',
-      borderWidth: 1, borderColor: 'rgba(168,85,247,0.4)',
-      shadowOpacity: 0, elevation: 0,
-    },
-    connectBtnDisabled: { backgroundColor: theme.card, shadowOpacity: 0, elevation: 0 },
-    connectBtnText: { color: '#F9FAFB', fontSize: 13, fontWeight: '800' },
-    connectBtnTextConnected: { color: '#A855F7' },
-    stateCard: { alignItems: 'center', justifyContent: 'center', gap: 12, paddingVertical: 24 },
-    stateText: { color: theme.textMuted, fontSize: 14, fontWeight: '600', textAlign: 'center', lineHeight: 20 },
-    errorText: { color: '#F472B6', fontSize: 14, fontWeight: '700', textAlign: 'center', lineHeight: 20 },
-    emptyTitle: { color: theme.text, fontSize: 16, fontWeight: '900' },
-    inlineBtn: {
-      backgroundColor: 'rgba(168,85,247,0.15)',
-      borderRadius: 12, borderWidth: 1, borderColor: 'rgba(168,85,247,0.3)',
-      paddingVertical: 10, paddingHorizontal: 20,
-    },
-    inlineBtnText: { color: '#A855F7', fontSize: 13, fontWeight: '800' },
-    continueBtn: {
-      flexDirection: 'row', height: 52, borderRadius: 16,
-      alignItems: 'center', justifyContent: 'center',
-      backgroundColor: '#A855F7', marginTop: 16, gap: 10,
-      shadowColor: '#A855F7', shadowOffset: { width: 0, height: 5 }, shadowOpacity: 0.45, shadowRadius: 14, elevation: 8,
-    },
-    continueBtnDisabled: { backgroundColor: theme.card, shadowOpacity: 0, elevation: 0 },
-    continueBtnText: { color: '#F9FAFB', fontSize: 16, fontWeight: '900' },
-    continueBtnTextDisabled: { color: theme.textSubtle },
-    skipBtn: {
-      height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center',
-      marginTop: 10, borderWidth: 1, borderColor: 'rgba(168,85,247,0.2)',
-    },
-    skipBtnText: { color: theme.textMuted, fontSize: 14, fontWeight: '700' },
-    pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
+    deviceName: { ...font.bold, color: theme.text, fontSize: 17 },
+    deviceNameOn: { color: C.ink },
+    deviceMeta: { ...font.medium, color: theme.textMuted, fontSize: 13, marginTop: 2 },
+    deviceMetaOn: { color: C.ink },
+    listSeparator: { height: 12 },
+    connectBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 44, minWidth: 104, paddingHorizontal: 12 },
+    connectBtnText: { ...font.semi, color: C.ink, fontSize: 15 },
+    stateCard: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center', paddingVertical: 20 },
+    stateTitle: { ...font.bold, color: theme.text, fontSize: 18, textAlign: 'center' },
+    stateText: { ...font.medium, color: theme.textMuted, fontSize: 15, lineHeight: 21, textAlign: 'center' },
+    inlineBtn: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 20 },
+    inlineBtnText: { ...font.semi, color: C.ink, fontSize: 16 },
+    continueBtn: { alignItems: 'center', flexDirection: 'row', gap: 10, justifyContent: 'center', minHeight: 60 },
+    continueBtnText: { ...font.bold, color: C.ink, fontSize: 19 },
+    skipBtn: { alignItems: 'center', justifyContent: 'center', marginBottom: 8, marginTop: 10, minHeight: 48 },
+    skipBtnText: { ...font.semi, color: theme.text, fontSize: 16, textDecorationLine: 'underline' },
   });
 }
 
@@ -222,42 +142,35 @@ export default function ScanScreen() {
           : t('connect');
 
     return (
-      <View style={[styles.deviceRow, isRowConnected && styles.deviceRowConnected]}>
-        <View style={styles.deviceIcon}>
-          <Ionicons
-            name={isRowConnected ? 'checkmark-circle' : 'radio-button-off'}
-            size={20}
-            color={isRowConnected ? '#A855F7' : theme.textSubtle}
-          />
-        </View>
-        <View style={styles.deviceTextBlock}>
-          <Text style={[styles.deviceName, isRowConnected && styles.deviceNameConnected]} numberOfLines={1}>
-            {deviceName}
+      <Box color={isRowConnected ? C.green : theme.card} radius={20} shadow={4} style={styles.deviceRow}>
+        <Ionicons
+          color={isRowConnected ? C.ink : theme.text}
+          name={isRowConnected ? 'checkmark-circle' : 'radio-button-off'}
+          size={26}
+        />
+        <View accessible style={styles.deviceTextBlock}>
+          <Text numberOfLines={1} style={[styles.deviceName, isRowConnected && styles.deviceNameOn]}>{deviceName}</Text>
+          <Text numberOfLines={1} style={[styles.deviceMeta, isRowConnected && styles.deviceMetaOn]}>
+            {isRowConnected ? t('connected') : item.rssi != null ? `${item.id} · ${item.rssi} dBm` : item.id}
           </Text>
-          <Text style={styles.deviceId} numberOfLines={1}>{item.id}</Text>
-          {item.rssi != null && <Text style={styles.deviceRssi}>{item.rssi} dBm</Text>}
         </View>
-        <Pressable
-          style={({ pressed }) => [
-            styles.connectBtn,
-            isRowConnected && styles.connectBtnConnected,
-            (isDisabled || isConnecting || isDisconnecting) && !isRowConnected && styles.connectBtnDisabled,
-            pressed && !isDisabled && styles.pressed,
-          ]}
+        <Press
+          accessibilityLabel={`${buttonLabel} ${deviceName}`}
+          color={isRowConnected ? C.white : C.yellow}
+          disabled={isDisabled || isConnecting || isDisconnecting}
           onPress={() => {
             if (isRowConnected) { void handleDisconnect(item); return; }
             void handleConnect(item);
           }}
-          disabled={isDisabled || isConnecting || isDisconnecting}
+          radius={16}
+          shadow={3}
+          style={styles.connectBtn}
         >
           {(isConnecting || isDisconnecting)
-            ? <ActivityIndicator size="small" color="#F9FAFB" />
-            : <Text style={[styles.connectBtnText, isRowConnected && styles.connectBtnTextConnected]}>
-                {buttonLabel}
-              </Text>
-          }
-        </Pressable>
-      </View>
+            ? <ActivityIndicator color={C.ink} size="small" />
+            : <Text style={styles.connectBtnText}>{buttonLabel}</Text>}
+        </Press>
+      </Box>
     );
   };
 
@@ -265,31 +178,20 @@ export default function ScanScreen() {
     if (loading) {
       return (
         <View style={styles.stateCard}>
-          <ActivityIndicator color="#A855F7" size="large" />
+          <ActivityIndicator color={theme.text} size="large" />
           <Text style={styles.stateText}>{t('scanningDevices')}</Text>
         </View>
       );
     }
-    if (errorMessage) {
+    if (errorMessage || devices.length === 0) {
       return (
         <View style={styles.stateCard}>
-          <Ionicons name="warning-outline" size={32} color="#F472B6" />
-          <Text style={styles.errorText}>{errorMessage}</Text>
-          <Pressable style={styles.inlineBtn} onPress={() => void loadDevices()}>
+          <Ionicons color={theme.text} name={errorMessage ? 'warning-outline' : 'bluetooth-outline'} size={34} />
+          <Text style={styles.stateTitle}>{errorMessage ?? t('noDeviceTitle')}</Text>
+          {!errorMessage && <Text style={styles.stateText}>{t('noDeviceMessage')}</Text>}
+          <Press color={C.yellow} onPress={() => void loadDevices()} radius={18} shadow={4} style={styles.inlineBtn}>
             <Text style={styles.inlineBtnText}>{t('scanAgain')}</Text>
-          </Pressable>
-        </View>
-      );
-    }
-    if (devices.length === 0) {
-      return (
-        <View style={styles.stateCard}>
-          <Ionicons name="bluetooth-outline" size={36} color={theme.textSubtle} />
-          <Text style={styles.emptyTitle}>{t('noDeviceTitle')}</Text>
-          <Text style={styles.stateText}>{t('noDeviceMessage')}</Text>
-          <Pressable style={styles.inlineBtn} onPress={() => void loadDevices()}>
-            <Text style={styles.inlineBtnText}>{t('scanAgain')}</Text>
-          </Pressable>
+          </Press>
         </View>
       );
     }
@@ -298,80 +200,52 @@ export default function ScanScreen() {
         data={devices}
         keyExtractor={(item) => item.id}
         renderItem={renderDevice}
-        scrollEnabled={devices.length > 4}
+        scrollEnabled={devices.length > 3}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 6, paddingRight: 6 }}
         ItemSeparatorComponent={() => <View style={styles.listSeparator} />}
       />
     );
   };
 
   return (
-    <View style={styles.root}>
-      <LinearGradient
-        colors={[theme.gradStart, theme.gradMid, theme.gradEnd]}
-        locations={[0, 0.5, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={theme.statusBarStyle} backgroundColor="transparent" translucent />
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar backgroundColor={theme.bg} barStyle={theme.statusBarStyle} />
 
-        <View style={styles.header}>
-          <View style={styles.headerSpacer} />
-          <View style={styles.headerSpacer} />
+      <View style={styles.titleBlock}>
+        <Text accessibilityRole="header" style={styles.title}>{t('connectTitle')}</Text>
+        <Ball playing={loading} size={96} />
+      </View>
+
+      <Box style={styles.panel}>
+        <View style={styles.panelHeader}>
+          <Ionicons color={theme.text} name="bluetooth" size={20} />
+          <Text accessibilityLiveRegion="polite" style={styles.panelLabel}>
+            {loading ? t('searchingDevices') : t('nearbyDevices')}
+          </Text>
         </View>
-
-        <View style={styles.titleBlock}>
-          <Text style={styles.title}>{t('connectTitle')}</Text>
-          <View style={styles.beaconRow}>
-            <View style={styles.beaconPulse} />
-            <View style={styles.beaconCore}>
-              <Ionicons name="bluetooth" size={16} color="#A855F7" />
-            </View>
-          </View>
+        <View style={styles.devicesArea}>
+          {renderDeviceArea()}
         </View>
+      </Box>
 
-        <View style={styles.panel}>
-          <View style={styles.panelHeader}>
-            <View style={styles.scanningDot} />
-            <Text style={styles.scanningLabel}>
-              {loading ? t('searchingDevices') : t('nearbyDevices')}
-            </Text>
-          </View>
+      <Press
+        color={connectedDeviceId ? C.yellow : theme.tickInactive}
+        disabled={!connectedDeviceId}
+        onPress={handleContinue}
+        style={styles.continueBtn}
+      >
+        <Text style={styles.continueBtnText}>{t('continueBtn')}</Text>
+        <Ionicons color={C.ink} name="arrow-forward" size={22} />
+      </Press>
 
-          <View style={styles.divider} />
-
-          <View style={styles.devicesArea}>
-            {renderDeviceArea()}
-          </View>
-
-          <Pressable
-            style={({ pressed }) => [
-              styles.continueBtn,
-              !connectedDeviceId && styles.continueBtnDisabled,
-              pressed && connectedDeviceId ? styles.pressed : null,
-            ]}
-            onPress={handleContinue}
-            disabled={!connectedDeviceId}
-          >
-            <Ionicons
-              name="arrow-forward-circle"
-              size={20}
-              color={connectedDeviceId ? '#F9FAFB' : theme.textSubtle}
-            />
-            <Text style={[styles.continueBtnText, !connectedDeviceId && styles.continueBtnTextDisabled]}>
-              {t('continueBtn')}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
-            onPress={() => router.replace('/control')}
-          >
-            <Text style={styles.skipBtnText}>{t('skipConnection')}</Text>
-          </Pressable>
-        </View>
-
-      </SafeAreaView>
-    </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.replace('/control')}
+        style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.6 }]}
+      >
+        <Text style={styles.skipBtnText}>{t('skipConnection')}</Text>
+      </Pressable>
+    </SafeAreaView>
   );
 }

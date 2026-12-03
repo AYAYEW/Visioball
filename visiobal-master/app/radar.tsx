@@ -5,7 +5,6 @@ import {
   Animated,
   Dimensions,
   Easing,
-  Pressable,
   StatusBar,
   StyleSheet,
   Text,
@@ -16,49 +15,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useI18n } from '@/src/context/I18nContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
 import { useBluetoothSession } from '@/src/hooks/useBluetoothSession';
+import { Ball, Box, C, font, Press, ScreenTitle } from '@/src/ui/kit';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 const PING_INTERVAL_MS = 2500;
 const PING_STOP_WAIT_MS = 800;
 
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: theme.bg, alignItems: 'center' },
-    header: {
-      width: '100%', flexDirection: 'row', justifyContent: 'space-between',
-      alignItems: 'center', paddingHorizontal: 20, paddingTop: 10, paddingBottom: 4,
-    },
-    backBtn: {
-      width: 40, height: 40, backgroundColor: theme.card, borderRadius: 13,
-      alignItems: 'center', justifyContent: 'center',
-    },
-    headerCenter: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    headerTitle: { color: theme.text, fontSize: 20, fontWeight: '800' },
-    searchingDots: { flexDirection: 'row', gap: 3, alignItems: 'center' },
-    dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#DC2626' },
+    container: { flex: 1, backgroundColor: theme.bg, paddingHorizontal: 20 },
+    headerTitleRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
+    searchingDots: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+    dot: { backgroundColor: theme.text, borderRadius: 4, height: 8, width: 8 },
     dotMid: { opacity: 0.6 },
     dotLow: { opacity: 0.3 },
-    subtitle: { color: theme.textSubtle, fontSize: 14, fontWeight: '600', marginTop: 8, marginBottom: 0 },
-    stage: { width, height: height * 0.54, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-    guideRing: { position: 'absolute', borderWidth: 1, borderColor: theme.border },
-    pulseRing: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(220,38,38,0.18)' },
-    ballWrap: { width: 260, height: 260, zIndex: 10 },
-    bottom: { width: '100%', paddingHorizontal: 20, gap: 12, flex: 1, justifyContent: 'center' },
-    infoCard: {
-      backgroundColor: theme.card, borderRadius: 18, padding: 16,
-      borderWidth: 1, borderColor: theme.border, gap: 12,
+    stage: { alignItems: 'center', flex: 1, justifyContent: 'center', minHeight: 280 },
+    guideRing: { borderColor: theme.ink, borderStyle: 'dashed', borderWidth: 2, opacity: 0.35, position: 'absolute' },
+    pulseRing: {
+      backgroundColor: C.yellow, borderColor: theme.ink, borderRadius: 90, borderWidth: 3,
+      height: 180, position: 'absolute', width: 180,
     },
-    infoRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    infoDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#22C55E' },
-    infoText: { color: theme.textMuted, fontSize: 13, fontWeight: '600' },
-    infoDivider: { height: 1, backgroundColor: theme.separator },
-    cancelBtn: {
-      height: 50, backgroundColor: theme.card, borderRadius: 14,
-      alignItems: 'center', justifyContent: 'center',
-      borderWidth: 1, borderColor: theme.border,
-    },
-    cancelText: { color: theme.textSubtle, fontSize: 15, fontWeight: '700' },
-    pressed: { opacity: 0.75, transform: [{ scale: 0.97 }] },
+    bottom: { gap: 16, paddingBottom: 12 },
+    infoCard: { gap: 12, padding: 16 },
+    infoRow: { alignItems: 'center', flexDirection: 'row', gap: 10 },
+    infoText: { ...font.medium, color: theme.text, flex: 1, fontSize: 16 },
+    infoDivider: { backgroundColor: theme.separator, height: 2 },
+    cancelBtn: { alignItems: 'center', justifyContent: 'center', minHeight: 60 },
+    cancelText: { ...font.bold, color: C.ink, fontSize: 19 },
   });
 }
 
@@ -189,24 +172,9 @@ export default function RadarPage() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle={theme.statusBarStyle} />
+      <StatusBar backgroundColor={theme.bg} barStyle={theme.statusBarStyle} />
 
-      <View style={styles.header}>
-        <Pressable style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]} onPress={handleExit}>
-          <Ionicons name="arrow-back" size={20} color={theme.text} />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.headerTitle}>{t('radarSearching')}</Text>
-          <View style={styles.searchingDots}>
-            <Animated.View style={[styles.dot, dotStyle(0.08)]} />
-            <Animated.View style={[styles.dot, styles.dotMid, dotStyle(0.24)]} />
-            <Animated.View style={[styles.dot, styles.dotLow, dotStyle(0.40)]} />
-          </View>
-        </View>
-        <View style={{ width: 40 }} />
-      </View>
-
-      <Text style={styles.subtitle}>{t('radarSubtitle')}</Text>
+      <ScreenTitle onBack={handleExit} subtitle={t('radarSubtitle')} title={t('findBall')} />
 
       <View style={styles.stage}>
         <View style={[styles.guideRing, { width: width * 0.85, height: width * 0.85, borderRadius: width * 0.425 }]} />
@@ -214,19 +182,28 @@ export default function RadarPage() {
         <Animated.View style={[styles.pulseRing, ringStyle(ring1)]} />
         <Animated.View style={[styles.pulseRing, ringStyle(ring2)]} />
         <Animated.View style={[styles.pulseRing, ringStyle(ring3)]} />
-        <View style={styles.ballWrap} />
+        <Ball playing={canPingBall} size={120} waves={false} />
       </View>
 
       <View style={styles.bottom}>
-        <View style={styles.infoCard}>
+        <Box style={styles.infoCard}>
+          <View accessible style={styles.headerTitleRow}>
+            <Text accessibilityLiveRegion="polite" style={[styles.infoText, { flex: 0 }]}>{t('radarSearching')}</Text>
+            <View style={styles.searchingDots}>
+              <Animated.View style={[styles.dot, dotStyle(0.08)]} />
+              <Animated.View style={[styles.dot, styles.dotMid, dotStyle(0.24)]} />
+              <Animated.View style={[styles.dot, styles.dotLow, dotStyle(0.40)]} />
+            </View>
+          </View>
+          <View style={styles.infoDivider} />
           <View style={styles.infoRow}>
-            <View style={styles.infoDot} />
+            <Ionicons color={theme.text} name="bluetooth" size={20} />
             <Text style={styles.infoText}>{t('radarBtScan')}</Text>
           </View>
           <View style={styles.infoDivider} />
           <View style={styles.infoRow}>
-            <Ionicons name="musical-notes" size={14} color={theme.textSubtle} />
-            <Text style={styles.infoText}>
+            <Ionicons color={theme.text} name="musical-notes" size={20} />
+            <Text accessibilityLiveRegion="polite" style={styles.infoText}>
               {canPingBall
                 ? lastPingFailed
                   ? t('cmdFailed')
@@ -234,12 +211,11 @@ export default function RadarPage() {
                 : t('connectFirst')}
             </Text>
           </View>
-        </View>
-        <Pressable style={({ pressed }) => [styles.cancelBtn, pressed && styles.pressed]} onPress={handleExit}>
-          <Text style={styles.cancelText}>{t('cancel')}</Text>
-        </Pressable>
+        </Box>
+        <Press color={C.pink} onPress={handleExit} style={styles.cancelBtn}>
+          <Text style={styles.cancelText}>{t('stop')}</Text>
+        </Press>
       </View>
-
     </SafeAreaView>
   );
 }

@@ -10,10 +10,12 @@ The app can let the ball play 1 to 4 tones together. Two new commands on the nor
 |---|---|
 | `MIX:<hz>,<hz>,...` | Play 1 to 4 tones together, each 100 - 2000 Hz. Example: `MIX:262,330,392` |
 | `MIXSTOP` | Stop the mix, back to the normal sound |
+| `SEQ:<hz>/<ms>,...` | Play a track from the app: 1 to 48 steps one after the other, each a tone (100 - 2000 Hz, `0` = silence) for 20 - 10000 ms. Repeats until paused. Example: `SEQ:262/400,262/400,392/400,0/200` |
 
 - `PLAY`, `PAUSE`, `NEXT`, `PREV`, `SONG1`-`SONG5`, `SLEEP` and a disconnect also stop the mix.
 - The mix plays even when the normal sound is paused, uses the normal volume and does not react to rolling.
 - A sleeping ball ignores `MIX`. A wrong `MIX` command is ignored.
+- A track (`SEQ`) works like a 6th song: `PAUSE` stops it, `PLAY` starts it again from the beginning, `SONG1`-`SONG5` / `NEXT` / `PREV` forget it. A `MIX` plays over it and `MIXSTOP` brings it back. It keeps playing after a disconnect, like the old songs. The ball does the timing, so it is exact.
 
 Where the code is:
 - `src/SoundBoard.h` and `src/SoundBoard.cpp` - the whole sound board (new files).

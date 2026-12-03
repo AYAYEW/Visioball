@@ -51,7 +51,8 @@ const OK: SoundBoardResult = { ok: true };
 const COMMANDS_THAT_END_THE_MIX = new Set(['PLAY', 'PAUSE', 'NEXT', 'PREV', 'SLEEP']);
 
 function commandEndsTheMix(command: string): boolean {
-  return COMMANDS_THAT_END_THE_MIX.has(command) || command.startsWith('SONG');
+  // SEQ: is a track from the app, it replaces the mix on the ball just like SONGn.
+  return COMMANDS_THAT_END_THE_MIX.has(command) || command.startsWith('SONG') || command.startsWith('SEQ:');
 }
 
 // ---- state + subscriptions ---------------------------------------------------

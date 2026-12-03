@@ -33,12 +33,15 @@ const ALLOWED_PATTERNS = [
   // >>> v3(sound board): MIX:<hz>,<hz>[,<hz>[,<hz>]] = play 2 to 4 tones together
   /^MIX:\d{3,4}(,\d{3,4}){1,3}$/,
   // <<< v3 (sound board)
+  // >>> app tracks: SEQ:<hz>/<ms>,... = a track from the app, 1 to 48 steps (the ball checks the ranges)
+  /^SEQ:\d{1,4}\/\d{2,5}(,\d{1,4}\/\d{2,5}){0,47}$/,
+  // <<< app tracks
 ];
 
 function validateCommand(command: string): void {
   if (ALLOWED_COMMANDS.has(command)) return;
   if (ALLOWED_PATTERNS.some(p => p.test(command))) return;
-  throw new Error(`Command "${command}" is not permitted. Allowed: ON, OFF, SLEEP, WAKE, PLAY, PAUSE, NEXT, PREV, PING, PING_STOP, SONG1-5, VOL:<0-100>, FREQ:<hz>, MIX:<2-4 tones in hz>, MIXSTOP`);
+  throw new Error(`Command "${command}" is not permitted. Allowed: ON, OFF, SLEEP, WAKE, PLAY, PAUSE, NEXT, PREV, PING, PING_STOP, SONG1-5, VOL:<0-100>, FREQ:<hz>, MIX:<2-4 tones in hz>, MIXSTOP, SEQ:<hz>/<ms>,...`);
 }
 type BleRuntime = typeof import('react-native-ble-plx');
 export type BluetoothSessionSnapshot = {

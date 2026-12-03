@@ -80,6 +80,7 @@ static int allowedJump(const std::vector<int>& hz, float volume)
 // Put the sound board back to "nothing playing" between tests.
 static void reset()
 {
+  soundBoardHandleCommand("SONG1", false);   // forgets an app track (SEQ)
   soundBoardHandleCommand("SLEEP", false);
   soundBoardIsPlaying();
 }
@@ -298,6 +299,209 @@ int main()
       worst = std::max(worst, peakOf(render(rand() % 1500, VOL)));
     }
     CHECK(worst <= (int)(32767 * VOL), "never louder than the limit");
+    reset();
+    CHECK(!soundBoardIsPlaying(), "ends idle");
+  }
+
+  // ===================================================================
+  // SEQ: tracks from the app
+  // ===================================================================
+  const int STEP500 = 16384;               // 500 ms in samples
+  const int STEP250 = 8192;                // 250 ms in samples
+  const double ONE_TONE = 32767.0 * VOL;   // loudness of a single tone
+
+  printf("15. wrong SEQ commands are ignored (but still taken away from the old code)\n");
+  {
+    std::string tooMany = "SEQ:";
+    for (int i = 0; i < SOUNDBOARD_MAX_STEPS + 1; i++) tooMany += (i ? ",262/100" : "262/100");
+    std::string justRight = tooMany.substr(0, tooMany.rfind(','));   // 48 steps
+    const char* wrongSeq[] = {
+      "SEQ:", "SEQ:262", "SEQ:262/", "SEQ:/300", "SEQ:262/300,", "SEQ:,262/300", "SEQ:262/300,,330/300",
+      "SEQ:262/19", "SEQ:262/10001", "SEQ:99/300", "SEQ:2001/300", "SEQ:262/300;330/300",
+      "SEQ:262 /300", "SEQ:262/ 300", "SEQ:262/300/5", "SEQ:-262/300", "SEQ:262/-300", "SEQ:262/300x",
+      "SEQ:262/300\n", "SEQ:262.5/300", "SEQ:999999/300", "SEQ:262/999999", tooMany.c_str()
+    };
+    for (const char* c : wrongSeq) {
+      reset();
+      CHECK(soundBoardHandleCommand(c, false) == true, c);
+      CHECK(!soundBoardIsPlaying(), c);
+      CHECK(soundBoardHandleCommand("PLAY", false) == false, c);
+      CHECK(!soundBoardIsPlaying(), "a wrong SEQ is not remembered for PLAY");
+    }
+    reset();
+    CHECK(soundBoardHandleCommand(justRight.c_str(), false) == true, "48 steps accepted");
+    CHECK(soundBoardIsPlaying(), "48 steps play");
+    CHECK(soundBoardHandleCommand("SEQ", false) == false, "SEQ without : is not ours");
+    CHECK(soundBoardHandleCommand("seq:262/300", false) == false, "small letters are not ours");
+  }
+
+  printf("16. a track plays its steps in order, with exact timing, and repeats\n");
+  reset();
+  CHECK(soundBoardHandleCommand("SEQ:262/500,0/250,392/500", false) == true, "SEQ accepted");
+  {
+    const int LOOP = STEP500 + STEP250 + STEP500;
+    std::vector<int16_t> s = render(10 * LOOP, VOL);
+    CHECK(s.size() == (size_t)(10 * LOOP), "keeps playing, also during the rest");
+    CHECK(s[0] == 0, "starts from silence");
+    CHECK(biggestJump(s) <= allowedJump({392}, VOL), "no clicks anywhere");
+    CHECK(peakOf(s) <= (int)ONE_TONE, "no clipping");
+    for (int loop = 0; loop < 10; loop += 9) {   // first and tenth time round: no drift
+      int t0 = loop * LOOP;
+      std::vector<int16_t> a(s.begin() + t0 + 1000, s.begin() + t0 + STEP500 - 1000);
+      CHECK(fabs(amplitudeAt(a, 262) - ONE_TONE) < ONE_TONE * 0.02, "step 1 is 262 Hz");
+      CHECK(amplitudeAt(a, 392) < ONE_TONE * 0.02, "step 1 is not 392 Hz");
+      int restStart = t0 + STEP500;
+      CHECK(peakOf(std::vector<int16_t>(s.begin() + restStart - 100, s.begin() + restStart)) > (int)(ONE_TONE * 0.9),
+            "step 1 is loud until its last sample");
+      std::vector<int16_t> rest(s.begin() + restStart + FADE_SAMPLES, s.begin() + restStart + STEP250);
+      CHECK(peakOf(rest) == 0, "the rest is silent after the fade out");
+      int t2 = restStart + STEP250;
+      CHECK(s[t2 - 1] == 0, "still silent on the last sample of the rest");
+      CHECK(peakOf(std::vector<int16_t>(s.begin() + t2, s.begin() + t2 + 50)) > 0, "step 3 starts right after the rest");
+      std::vector<int16_t> c(s.begin() + t2 + 1000, s.begin() + t2 + STEP500 - 1000);
+      CHECK(fabs(amplitudeAt(c, 392) - ONE_TONE) < ONE_TONE * 0.02, "step 3 is 392 Hz");
+      CHECK(amplitudeAt(c, 262) < ONE_TONE * 0.02, "step 3 is not 262 Hz");
+    }
+  }
+
+  printf("17. the same note twice is heard twice (short dip between them)\n");
+  reset();
+  soundBoardHandleCommand("SEQ:262/200,262/200", false);
+  {
+    const int STEP200 = (200 * SOUNDBOARD_SAMPLE_RATE) / 1000;
+    std::vector<int16_t> s = render(2 * STEP200, VOL);
+    CHECK(peakOf(std::vector<int16_t>(s.begin() + STEP200 - 100, s.begin() + STEP200)) > (int)(ONE_TONE * 0.9),
+          "first note is loud until its end");
+    std::vector<int16_t> dip(s.begin() + STEP200 + FADE_SAMPLES - 20, s.begin() + STEP200 + FADE_SAMPLES + 20);
+    CHECK(peakOf(dip) < (int)(ONE_TONE * 0.1), "the sound dips between the two notes");
+  }
+
+  printf("18. PAUSE stops the track, PLAY starts it again from the beginning\n");
+  reset();
+  soundBoardHandleCommand("SEQ:262/500,392/500", false);
+  {
+    std::vector<int16_t> a = render(3000, VOL);
+    soundBoardHandleCommand("PLAY", false);      // the app sends PLAY right after SEQ
+    std::vector<int16_t> b = render(2000, VOL);
+    CHECK(peakOf(b) > (int)(ONE_TONE * 0.9), "PLAY while the track plays does not restart it");
+    CHECK(biggestJump(b, a.back()) <= allowedJump({262}, VOL), "no click from PLAY");
+    CHECK(soundBoardHandleCommand("PAUSE", false) == false, "PAUSE goes on to the old code");
+    CHECK(render(100000, VOL).size() == (size_t)FADE_SAMPLES, "PAUSE fades the track out");
+    CHECK(!soundBoardIsPlaying(), "silent after PAUSE");
+    CHECK(soundBoardHandleCommand("PLAY", false) == false, "PLAY goes on to the old code");
+    std::vector<int16_t> c = render(STEP500, VOL);
+    CHECK(c.size() == (size_t)STEP500 && c[0] == 0, "PLAY starts the track again");
+    std::vector<int16_t> w(c.begin() + 1000, c.end() - 1000);
+    CHECK(fabs(amplitudeAt(w, 262) - ONE_TONE) < ONE_TONE * 0.02, "from the first step");
+  }
+
+  printf("19. picking an old song forgets the track\n");
+  const char* oldSongs[] = {"SONG1", "SONG3", "SONG5", "NEXT", "PREV"};
+  for (const char* c : oldSongs) {
+    reset();
+    soundBoardHandleCommand("SEQ:262/500", false);
+    render(3000, VOL);
+    CHECK(soundBoardHandleCommand(c, false) == false, c);
+    CHECK(render(100000, VOL).size() == (size_t)FADE_SAMPLES, c);
+    soundBoardHandleCommand("PLAY", false);
+    CHECK(!soundBoardIsPlaying(), "PLAY now plays the old song, not the track");
+  }
+
+  printf("20. a MIX plays over the track, MIXSTOP and a disconnect bring the track back\n");
+  reset();
+  soundBoardHandleCommand("SEQ:262/500", false);
+  render(3000, VOL);
+  soundBoardHandleCommand("MIX:330,392", false);
+  {
+    render(2 * FADE_SAMPLES, VOL);
+    std::vector<int16_t> m = render(16384, VOL);
+    CHECK(fabs(amplitudeAt(m, 330) - ONE_TONE / 2) < ONE_TONE / 2 * 0.02, "the mix plays");
+    CHECK(amplitudeAt(m, 262) < ONE_TONE * 0.02, "the track is not heard under the mix");
+    CHECK(soundBoardHandleCommand("MIXSTOP", false) == true, "MIXSTOP taken");
+    render(2 * FADE_SAMPLES, VOL);
+    std::vector<int16_t> t = render(8000, VOL);
+    CHECK(t.size() == 8000, "the track plays again after MIXSTOP");
+    CHECK(fabs(amplitudeAt(t, 262) - ONE_TONE) < ONE_TONE * 0.02, "and it is the track");
+  }
+  soundBoardHandleCommand("MIX:330,392", false);
+  render(3000, VOL);
+  soundBoardStop();
+  render(2 * FADE_SAMPLES, VOL);
+  {
+    std::vector<int16_t> t = render(8000, VOL);
+    CHECK(fabs(amplitudeAt(t, 262) - ONE_TONE) < ONE_TONE * 0.02, "disconnect during a mix: back to the track");
+  }
+  soundBoardStop();
+  {
+    std::vector<int16_t> t = render(3000, VOL);
+    CHECK(t.size() == 3000 && peakOf(t) > (int)(ONE_TONE * 0.9), "a disconnect does not stop or restart the track");
+  }
+
+  printf("21. SLEEP silences the track, WAKE starts it again\n");
+  reset();
+  soundBoardHandleCommand("SEQ:262/500", false);
+  render(3000, VOL);
+  soundBoardHandleCommand("SLEEP", false);
+  CHECK(!soundBoardIsPlaying(), "silent directly after SLEEP");
+  soundBoardHandleCommand("WAKE", true);           // true: the ball was sleeping until now
+  {
+    std::vector<int16_t> s = render(STEP500, VOL);
+    CHECK(s.size() == (size_t)STEP500 && s[0] == 0, "WAKE starts the track from the beginning");
+    CHECK(peakOf(s) > (int)(ONE_TONE * 0.9), "loud enough after WAKE");
+  }
+  reset();                                         // a track (and PLAY) sent while sleeping waits for WAKE
+  soundBoardHandleCommand("SEQ:262/500", true);
+  soundBoardHandleCommand("PLAY", true);
+  soundBoardHandleCommand("WAKE", true);
+  {
+    std::vector<int16_t> s = render(STEP500, VOL);
+    CHECK(s.size() == (size_t)STEP500 && s[0] == 0, "a track sent while sleeping plays after WAKE");
+    std::vector<int16_t> w(s.begin() + 1000, s.end() - 1000);
+    CHECK(fabs(amplitudeAt(w, 262) - ONE_TONE) < ONE_TONE * 0.02, "and it is the track");
+  }
+  reset();                                         // WAKE on a ball that is awake changes nothing
+  soundBoardHandleCommand("SEQ:262/500", false);
+  soundBoardHandleCommand("MIX:330,392", false);
+  render(3000, VOL);
+  soundBoardHandleCommand("WAKE", false);
+  {
+    std::vector<int16_t> m = render(16384, VOL);
+    CHECK(fabs(amplitudeAt(m, 330) - ONE_TONE / 2) < ONE_TONE / 2 * 0.02, "WAKE while awake keeps the mix");
+  }
+
+  printf("22. a new track replaces the old one, a wrong one changes nothing\n");
+  reset();
+  soundBoardHandleCommand("SEQ:262/500", false);
+  render(3000, VOL);
+  soundBoardHandleCommand("SEQ:440/500", false);
+  render(2 * FADE_SAMPLES, VOL);
+  {
+    std::vector<int16_t> s = render(12000, VOL);
+    CHECK(fabs(amplitudeAt(s, 440) - ONE_TONE) < ONE_TONE * 0.02, "new track plays");
+    CHECK(amplitudeAt(s, 262) < ONE_TONE * 0.02, "old track is gone");
+  }
+  soundBoardHandleCommand("SEQ:bad", false);
+  {
+    std::vector<int16_t> s = render(3000, VOL);
+    CHECK(s.size() == 3000 && peakOf(s) > (int)(ONE_TONE * 0.9), "a wrong SEQ keeps the track playing");
+  }
+
+  printf("23. many random commands with tracks never break anything\n");
+  reset();
+  srand(777);
+  {
+    const char* pool[] = {
+      "SEQ:262/20,0/20,523/30", "SEQ:440/100", "SEQ:0/50", "SEQ:2000/20,100/20", "SEQ:bad",
+      "MIX:262,330", "MIXSTOP", "PLAY", "PAUSE", "SLEEP", "WAKE", "SONG2", "NEXT", "VOL:10"
+    };
+    int worst = 0;
+    for (int round = 0; round < 20000; round++) {
+      const char* c = pool[rand() % (sizeof(pool) / sizeof(pool[0]))];
+      soundBoardHandleCommand(c, (rand() % 5) == 0);
+      if (rand() % 3 == 0) soundBoardStop();
+      worst = std::max(worst, peakOf(render(rand() % 3000, VOL)));
+    }
+    CHECK(worst <= (int)ONE_TONE, "never louder than the limit");
     reset();
     CHECK(!soundBoardIsPlaying(), "ends idle");
   }

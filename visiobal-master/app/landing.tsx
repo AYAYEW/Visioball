@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FrequencySlider } from '@/src/components/FrequencySlider';
 import { useI18n } from '@/src/context/I18nContext';
-import { TRACKS, usePlayerState } from '@/src/context/PlayerContext';
+import { usePlayerState } from '@/src/context/PlayerContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
 import { useBluetoothSession } from '@/src/hooks/useBluetoothSession';
 
@@ -158,8 +158,8 @@ export default function LandingPage() {
   const { t } = useI18n();
   const styles = useMemo(() => makeStyles(theme), [theme]);
   const { isConnected, canSendCommands, sendCommandToBall } = useBluetoothSession();
-  const { isPlaying, trackIndex, setIsPlaying, setTrackIndex } = usePlayerState();
-  const currentTrack = TRACKS[trackIndex] ?? TRACKS[0];
+  const { isPlaying, trackIndex, tracks, setIsPlaying, setTrackIndex } = usePlayerState();
+  const currentTrack = tracks[trackIndex] ?? tracks[0];
 
   const [showOptions, setShowOptions] = useState(false);
   const [speed, setSpeed] = useState(12);
@@ -187,7 +187,7 @@ export default function LandingPage() {
   }, [canSendCommands, isConnected, sendCommandToBall]);
 
   const selectTrackAndPlay = useCallback((nextTrackIndex: number) => {
-    const nextTrack = TRACKS[nextTrackIndex] ?? TRACKS[0];
+    const nextTrack = tracks[nextTrackIndex] ?? tracks[0];
     const canPlayOnBall = isConnected && canSendCommands;
 
     setTrackIndex(nextTrackIndex);
@@ -201,7 +201,7 @@ export default function LandingPage() {
       await sendCommandToBall(nextTrack.command);
       await sendCommandToBall('PLAY');
     })().catch(() => {});
-  }, [canSendCommands, isConnected, sendCommandToBall, setIsPlaying, setTrackIndex]);
+  }, [canSendCommands, isConnected, sendCommandToBall, setIsPlaying, setTrackIndex, tracks]);
 
   const togglePlay = () => {
     if (!isConnected || !canSendCommands) {
@@ -215,11 +215,11 @@ export default function LandingPage() {
   };
 
   const skipNext = () => {
-    selectTrackAndPlay((trackIndex + 1) % TRACKS.length);
+    selectTrackAndPlay((trackIndex + 1) % tracks.length);
   };
 
   const skipPrev = () => {
-    selectTrackAndPlay((trackIndex - 1 + TRACKS.length) % TRACKS.length);
+    selectTrackAndPlay((trackIndex - 1 + tracks.length) % tracks.length);
   };
 
   const handleVolumeComplete = (nextVolume: number) => {

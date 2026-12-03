@@ -1,8 +1,6 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import {
-  Pressable,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -13,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useI18n } from '@/src/context/I18nContext';
 import { ThemeColors, useTheme } from '@/src/context/ThemeContext';
+import { font, hardShadow, OUTLINE, ScreenTitle } from '@/src/ui/kit';
 
 type FirmwareUpdate = {
   changes: string[];
@@ -90,21 +89,17 @@ const updates: FirmwareUpdate[] = [
 function makeStyles(theme: ThemeColors) {
   return StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: theme.bg },
-    header: { alignItems: 'center', flexDirection: 'row', paddingBottom: 14, paddingHorizontal: 8, paddingTop: 8 },
-    backButton: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
-    headerTitle: { color: theme.text, flex: 1, fontSize: 18, fontWeight: '800', textAlign: 'center' },
-    headerSpacer: { width: 44 },
-    content: { paddingBottom: 28, paddingHorizontal: 16 },
-    intro: { color: theme.textMuted, fontSize: 13, fontWeight: '600', lineHeight: 20, marginBottom: 14 },
-    card: { backgroundColor: theme.card, borderColor: theme.borderAccent, borderRadius: 18, borderWidth: 1, marginBottom: 14, padding: 16 },
+    titlePad: { paddingHorizontal: 20 },
+    content: { paddingBottom: 28, paddingHorizontal: 20 },
+    intro: { color: theme.textMuted, fontSize: 16, ...font.medium, lineHeight: 23, marginBottom: 14 },
+    card: { ...hardShadow(theme.ink), backgroundColor: theme.card, borderColor: theme.ink, borderRadius: 24, borderWidth: OUTLINE, marginBottom: 14, padding: 16 },
     cardHeader: { alignItems: 'flex-start', flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14, gap: 12 },
-    version: { color: '#F472B6', fontSize: 13, fontWeight: '900', marginBottom: 4 },
-    title: { color: theme.text, fontSize: 16, fontWeight: '800' },
-    date: { color: theme.textMuted, fontSize: 12, fontWeight: '700', marginTop: 1 },
+    version: { color: theme.text, fontSize: 16, ...font.bold, marginBottom: 4 },
+    title: { color: theme.text, fontSize: 19, ...font.bold },
+    date: { color: theme.textMuted, fontSize: 14, ...font.semi, marginTop: 1 },
     changeRow: { alignItems: 'flex-start', flexDirection: 'row', gap: 10, marginTop: 9 },
-    dot: { backgroundColor: '#F472B6', borderRadius: 3, height: 6, marginTop: 7, width: 6 },
-    changeText: { color: theme.textMuted, flex: 1, fontSize: 13, fontWeight: '500', lineHeight: 20 },
-    pressed: { opacity: 0.72 },
+    dot: { backgroundColor: theme.text, borderRadius: 3, height: 6, marginTop: 7, width: 6 },
+    changeText: { color: theme.textMuted, flex: 1, fontSize: 16, ...font.medium, lineHeight: 23 },
   });
 }
 
@@ -137,16 +132,8 @@ export default function FirmwareHistoryScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar barStyle={theme.statusBarStyle} />
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Go back"
-          onPress={() => router.back()}
-          style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-        >
-          <Ionicons color="#F472B6" name="arrow-back" size={22} />
-        </Pressable>
-        <Text style={styles.headerTitle}>{t('firmwareHistory')}</Text>
-        <View style={styles.headerSpacer} />
+      <View style={styles.titlePad}>
+        <ScreenTitle onBack={() => router.back()} title={t('firmwareHistory')} />
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
